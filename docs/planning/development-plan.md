@@ -907,9 +907,11 @@
 - **Seed:** `DbSeeder.SeedAsync` ідемпотентний — перевіряє наявність записів по `Email` (Users), `Name` (Companies), `PromoCode` (Promotions) та маркеру `[seed]` (складські документи). Повторні запуски не створюють дублікатів, тому сід безпечно виконувати при кожному старті.
 - **Керування на проді:** додано конфігураційний прапорець `Seed:Enabled` (`appsettings.json` = true). На Render виставити env-змінну `Seed__Enabled=false`, щоб не створювати тестові акаунти (з відомим паролем `Password123!`) на проді. Міграції при цьому виконуються завжди.
 
-16.7. Моніторинг та алерти
-- Render metrics: CPU, RAM, Response time, Error rate
-- (Опціонально) UptimeRobot для перевірки доступності кожні 5 хвилин → алерт на email
-- Serilog logs → Render logs dashboard
+16.7. Моніторинг та алерти ✅
+- **Health-check `/health`:** розширено перевіркою доступності БД (`AddDbContextCheck<AppDbContext>`). Повертає `200 Healthy` / `503 Unhealthy` (перевірено локально при недоступній БД — 503). Render використовує його як Health Check Path, UptimeRobot — як ціль моніторингу.
+- **Render metrics:** CPU, Memory, Response time, Requests/Status codes (Error rate — за часткою 4xx/5xx) — графіки в дашборді Render.
+- **UptimeRobot:** безкоштовний зовнішній монітор (перевірка кожні 5 хв) → алерт на email (покрокова інструкція в гайді).
+- **Serilog logs → Render logs dashboard:** Console sink виводить структуровані логи в stdout, які збирає Render; File sink дублює у `logs/log-.txt` (ротація щодня, 14 днів).
+- **Документація:** [monitoring-and-alerts.md](../deployment/monitoring-and-alerts.md)
 
 **Критерій готовності:** Docker Compose піднімає локальне середовище з усіма залежностями; GitHub Actions успішно збирає та запускає тести; PR не проходить якщо тести впали; деплой на Render виконується автоматично при push на main; сайт доступний по HTTPS з власним доменом.

@@ -249,8 +249,11 @@ builder.Services.AddSwaggerGen(options =>
         }
     });
 });
-// Health-check для оркестраторів/CI (smoke-тест, health-check на Render)
-builder.Services.AddHealthChecks();
+// Health-check для оркестраторів/CI (smoke-тест, health-check на Render).
+// Перевіряємо не лише живість процесу, а й доступність БД, щоб моніторинг (UptimeRobot/Render)
+// ловив падіння бази даних, а не лише зупинку застосунку.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<KhduSouvenirShop.API.Data.AppDbContext>("database");
 var app = builder.Build();
 // Початкове наповнення БД корисними тестовими даними (виконується один раз, повторні запуски нічого не змінюють)
 using (var scope = app.Services.CreateScope())
