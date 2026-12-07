@@ -261,7 +261,12 @@ using (var scope = app.Services.CreateScope())
         // Застосування незастосованих EF-міграцій при старті (потрібно для чистого локального
         // середовища в Docker, де схема створюється з нуля)
         await dbContext.Database.MigrateAsync();
-        await KhduSouvenirShop.API.Data.DbSeeder.SeedAsync(dbContext, app.Logger);
+        // Сід тестових даних виконується лише за увімкненого Seed:Enabled (за замовчуванням true).
+        // На проді вимикається через env-змінну Seed__Enabled=false, щоб не створювати тестові акаунти.
+        if (builder.Configuration.GetValue("Seed:Enabled", true))
+        {
+            await KhduSouvenirShop.API.Data.DbSeeder.SeedAsync(dbContext, app.Logger);
+        }
     }
     catch (Exception ex)
     {

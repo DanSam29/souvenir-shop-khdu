@@ -902,9 +902,10 @@
 - **SSL/TLS auto** через Render Let's Encrypt
 - **Документація:** [render-deployment.md](../deployment/render-deployment.md)
 
-16.6. Міграції та Seed на проді
-- Program.cs на старті: context.Database.Migrate() (або окремий job)
-- Seed даних виконується тільки один раз (перевіряє по UserId / CategoryId)
+16.6. Міграції та Seed на проді ✅
+- **Міграції:** `Program.cs` на старті виконує `dbContext.Database.MigrateAsync()` — усі незастосовані EF-міграції застосовуються автоматично при кожному деплої (auto-migrate). Це найпростіший варіант для free-плану Render, де немає окремих job-сервісів.
+- **Seed:** `DbSeeder.SeedAsync` ідемпотентний — перевіряє наявність записів по `Email` (Users), `Name` (Companies), `PromoCode` (Promotions) та маркеру `[seed]` (складські документи). Повторні запуски не створюють дублікатів, тому сід безпечно виконувати при кожному старті.
+- **Керування на проді:** додано конфігураційний прапорець `Seed:Enabled` (`appsettings.json` = true). На Render виставити env-змінну `Seed__Enabled=false`, щоб не створювати тестові акаунти (з відомим паролем `Password123!`) на проді. Міграції при цьому виконуються завжди.
 
 16.7. Моніторинг та алерти
 - Render metrics: CPU, RAM, Response time, Error rate
