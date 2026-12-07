@@ -890,14 +890,17 @@
      - Deploy Frontend Static Site
      - Run smoke tests: curl health check API, curl frontend HTML
 
-16.5. Render.com налаштування (документувати в плані як задача)
-- **Services:**
-  1. **MySQL** - Aiven Cloud (Managed) або Render Managed MySQL, Automatic backups daily
-  2. **MinIO** - Private Service, Persistent Disk 10GB, Internal only
-  3. **Backend API** - Web Service from Docker, Health Check Path /api/health, Environment Variables: ConnectionStrings, Jwt settings, Stripe, Nova, University, SMTP, AllowedOrigins
-  4. **Frontend** - Static Site, Build Command npm run build, Publish Directory build
-- **Custom domains:** shop.ksu.edu.ua, api.shop.ksu.edu.ua
+16.5. Render.com налаштування (документувати в плані як задача) ✅
+- **Фактичний стан (аудит 07.12.2026):** розгорнуто 2 сервіси (Web Service, Docker, Frankfurt, free), auto-deploy з гілки `main`:
+  1. `souvenir-shop-backend` - https://souvenir-shop-backend.onrender.com (Dockerfile `src/backend/Dockerfile`)
+  2. `souvenir-shop-frontend` - https://souvenir-shop-frontend.onrender.com (Dockerfile `src/frontend/Dockerfile`)
+- **Backend API** - Web Service from Docker, Health Check Path `/health` (задати в дашборді), Environment Variables: ConnectionStrings, Jwt settings, Stripe, Nova, University, SMTP, AllowedOrigins
+- **Frontend** - Web Service (Docker + nginx, SPA-роутинг), build-arg `REACT_APP_API_URL`
+- **MySQL** - зовнішня керована БД (Aiven Cloud), Automatic backups daily
+- **MinIO** - на Render не розгорнуто (планується Private Service, Persistent Disk 10GB)
+- **Custom domains:** shop.ksu.edu.ua, api.shop.ksu.edu.ua (ще не підключені)
 - **SSL/TLS auto** через Render Let's Encrypt
+- **Документація:** [render-deployment.md](../deployment/render-deployment.md)
 
 16.6. Міграції та Seed на проді
 - Program.cs на старті: context.Database.Migrate() (або окремий job)
