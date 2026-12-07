@@ -858,7 +858,7 @@
   - (Опціонально) seq: datalust/seq для логів, port 5341
 - docker-compose up -d запускає все однією командою
 
-16.3. Dockerfile оптимізації
+16.3. Dockerfile оптимізації ✅
 - Backend: multi-stage build (restore → build → publish → run on aspnet image)
 - Frontend: multi-stage (node build → nginx alpine для serve static)
 - .dockerignore вдосконалити

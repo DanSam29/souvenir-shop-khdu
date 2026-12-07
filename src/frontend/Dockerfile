@@ -1,17 +1,20 @@
 # Build stage
 FROM node:20-alpine AS build
 WORKDIR /app
-COPY package*.json ./
-RUN npm install --legacy-peer-deps
+# Лише маніфести — шар зі встановленням залежностей кешується окремо від коду
+COPY package.json package-lock.json ./
+# npm ci — відтворювана збірка строго за package-lock.json
+RUN npm ci --legacy-peer-deps
 COPY . .
-# Додавання аргументів до збірки
+# REACT_APP_* вбудовуються у бандл на етапі збірки (create-react-app)
 ARG REACT_APP_API_URL
 ENV REACT_APP_API_URL=$REACT_APP_API_URL
 RUN npm run build
+
 # Production stage
 FROM nginx:stable-alpine
+# Конфіг із SPA-роутингом (React Router: будь-який шлях → index.html)
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/build /usr/share/nginx/html
-# Додаємо конфігурацію для React Router (для роботи посилання при оновленні сторінки)
-RUN echo "server { listen 80; location / { root /usr/share/nginx/html; index index.html; try_files \$uri \$uri/ /index.html; } }" > /etc/nginx/conf.d/default.conf
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
