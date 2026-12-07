@@ -87,12 +87,15 @@ jobs:
           name: frontend-build
           path: src/frontend/build
 
-  # 3. Docker: збірка та публікація образів у Docker Hub (лише push у main)
+  # 3. Docker: збірка та публікація образів у Docker Hub (лише push у main).
+  # Вимкнено за замовчуванням: Render збирає образ із Dockerfile самостійно, тож публікація в Docker Hub
+  # потрібна лише за потреби. Щоб увімкнути — задайте змінну репозиторію ENABLE_DOCKER_PUSH=true
+  # та секрети DOCKERHUB_USERNAME / DOCKERHUB_TOKEN.
   docker:
     name: Docker Build & Push
     runs-on: ubuntu-latest
     needs: [ backend, frontend ]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_DOCKER_PUSH == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -132,7 +135,8 @@ jobs:
   deploy:
     name: Deploy to Render
     runs-on: ubuntu-latest
-    needs: [ docker ]
+    # Не залежить від docker-job (він опціональний): Render робить auto-deploy із власного Dockerfile.
+    needs: [ backend, frontend ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       # Кроки нижче виконуються лише коли відповідний секрет/змінна задані.
