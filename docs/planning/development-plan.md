@@ -819,7 +819,7 @@
 | Системні логи | ❌ | ❌ | ✅ |
 | Backup / Restore | ❌ | ❌ | ✅ |
 
-15.2. Admin сторінки (закінчити)
+15.2. Admin сторінки (закінчити) ✅
 - AdminDashboard (home page) - кільцеві KPI: Total orders today, Revenue today, Low stock alerts, Pending processing orders count
 - AdminOrdersPage: фільтри, сортування, bulk export, зміна статусів (кнопка зі статус-машиною), модалка з ТТН
 - AdminUsersPage: таблиця, пошук, фільтр по ролі/активності, модалки блокування/скинути пароль/змінити роль, перехід на історію замовлень

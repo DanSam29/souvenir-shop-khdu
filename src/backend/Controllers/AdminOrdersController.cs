@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using System.Globalization;
 using System.Security.Claims;
+using System.Text;
 using KhduSouvenirShop.API.DTOs.Admin;
 using KhduSouvenirShop.API.DTOs.Requests;
 using KhduSouvenirShop.API.DTOs.Responses;
@@ -66,7 +68,7 @@ namespace KhduSouvenirShop.API.Controllers
             var role = User.FindFirst(ClaimTypes.Role)?.Value;
             return role == "Administrator" || role == "SuperAdmin";
         }
-        // GET: api/admin/orders - список замовлень (пагінація, фільтри статусу/дати/способу оплати/пошуку)
+        // GET: api/admin/orders - список замовлень (пагінація, фільтри статусу/дати/способу оплати/пошуку, сортування)
         [HttpGet]
         [ProducesResponseType(typeof(ApiResponse<PagedResponse<AdminOrderListItemResponse>>), StatusCodes.Status200OK)]
         public async Task<ActionResult> GetOrders(
@@ -76,10 +78,52 @@ namespace KhduSouvenirShop.API.Controllers
             [FromQuery] DateTime? dateFrom = null,
             [FromQuery] DateTime? dateTo = null,
             [FromQuery] string? paymentMethod = null,
-            [FromQuery] string? search = null)
+            [FromQuery] string? search = null,
+            [FromQuery] string? sortBy = null,
+            [FromQuery] string? sortDir = null)
         {
             if (pageNumber < 1) pageNumber = 1;
             if (pageSize < 1 || pageSize > 100) pageSize = 10;
+            var query = ApplyOrderFilters(status, dateFrom, dateTo, paymentMethod, search);
+            var count = await query.CountAsync();
+            var orders = await ApplyOrderSorting(query, sortBy, sortDir)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+            var items = _mapper.Map<List<AdminOrderListItemResponse>>(orders);
+            var response = new PagedResponse<AdminOrderListItemResponse>(items, count, pageNumber, pageSize);
+            return Ok(ApiResponse<PagedResponse<AdminOrderListItemResponse>>.SuccessResult(response));
+        }
+        // GET: api/admin/orders/export - експорт замовлень за поточними фільтрами у CSV
+        [HttpGet("export")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> ExportOrders(
+            [FromQuery] string format = "csv",
+            [FromQuery] string? status = null,
+            [FromQuery] DateTime? dateFrom = null,
+            [FromQuery] DateTime? dateTo = null,
+            [FromQuery] string? paymentMethod = null,
+            [FromQuery] string? search = null,
+            [FromQuery] string? sortBy = null,
+            [FromQuery] string? sortDir = null)
+        {
+            var normalized = (format ?? string.Empty).Trim().ToLowerInvariant();
+            if (normalized != "csv")
+            {
+                return BadRequest(ApiResponse<object>.FailureResult(
+                    "Непідтримуваний формат експорту. Доступний: csv", "BadRequest"));
+            }
+            var query = ApplyOrderFilters(status, dateFrom, dateTo, paymentMethod, search);
+            var orders = await ApplyOrderSorting(query, sortBy, sortDir).ToListAsync();
+            var items = _mapper.Map<List<AdminOrderListItemResponse>>(orders);
+            var stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+            return File(BuildOrdersCsv(items), "text/csv", $"orders_report_{stamp}.csv");
+        }
+        // Застосування фільтрів списку замовлень (спільне для перегляду та експорту)
+        private IQueryable<Order> ApplyOrderFilters(
+            string? status, DateTime? dateFrom, DateTime? dateTo, string? paymentMethod, string? search)
+        {
             var query = _orderRepository.Query().Include(o => o.User).Include(o => o.Shipping).AsQueryable();
             if (!string.IsNullOrWhiteSpace(status))
             {
@@ -103,16 +147,41 @@ namespace KhduSouvenirShop.API.Controllers
                 query = query.Where(o => o.OrderNumber.ToLower().Contains(s)
                     || o.User.Email.ToLower().Contains(s));
             }
-            var count = await query.CountAsync();
-            var orders = await query
-                .OrderByDescending(o => o.CreatedAt)
-                .Skip((pageNumber - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
-            var items = _mapper.Map<List<AdminOrderListItemResponse>>(orders);
-            var response = new PagedResponse<AdminOrderListItemResponse>(items, count, pageNumber, pageSize);
-            return Ok(ApiResponse<PagedResponse<AdminOrderListItemResponse>>.SuccessResult(response));
+            return query;
         }
+        // Сортування списку замовлень за вказаним полем (за замовчуванням — за датою спадно)
+        private static IQueryable<Order> ApplyOrderSorting(IQueryable<Order> query, string? sortBy, string? sortDir)
+        {
+            var descending = !string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
+            return (sortBy?.Trim().ToLowerInvariant()) switch
+            {
+                "ordernumber" => descending ? query.OrderByDescending(o => o.OrderNumber) : query.OrderBy(o => o.OrderNumber),
+                "totalamount" => descending ? query.OrderByDescending(o => o.TotalAmount) : query.OrderBy(o => o.TotalAmount),
+                "status" => descending ? query.OrderByDescending(o => o.Status) : query.OrderBy(o => o.Status),
+                _ => descending ? query.OrderByDescending(o => o.CreatedAt) : query.OrderBy(o => o.CreatedAt)
+            };
+        }
+        // Формування CSV-звіту по замовленнях
+        private static byte[] BuildOrdersCsv(IEnumerable<AdminOrderListItemResponse> items)
+        {
+            var csv = new StringBuilder();
+            csv.AppendLine("OrderNumber,Customer,Email,Amount,UAH,CreatedAt,Status,TrackingNumber");
+            foreach (var item in items)
+            {
+                csv.AppendLine(string.Join(',',
+                    EscapeCsv(item.OrderNumber),
+                    EscapeCsv(item.UserName),
+                    EscapeCsv(item.UserEmail),
+                    item.TotalAmount.ToString("0.00", CultureInfo.InvariantCulture),
+                    item.CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    EscapeCsv(item.Status),
+                    EscapeCsv(item.TrackingNumber ?? string.Empty)));
+            }
+            return Encoding.UTF8.GetBytes(csv.ToString());
+        }
+        // Екранування значень для CSV (лапки подвоюються, значення береться в лапки)
+        private static string EscapeCsv(string? value) =>
+            $"\"{(value ?? string.Empty).Replace("\"", "\"\"")}\"";
         // GET: api/admin/orders/{id} - деталі замовлення з історією зміни статусів
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(ApiResponse<OrderResponse>), StatusCodes.Status200OK)]

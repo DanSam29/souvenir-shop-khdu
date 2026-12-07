@@ -8,6 +8,16 @@ import { TableSkeleton } from '../components/ui';
 // Публічна сторінка відстеження Нової Пошти за номером ТТН
 const npTrackingUrl = (ttn) => `https://novaposhta.ua/tracking/?cargo_number=${encodeURIComponent(ttn)}`;
 
+const EMPTY_FILTERS = {
+  search: '',
+  status: '',
+  dateFrom: '',
+  dateTo: '',
+  paymentMethod: '',
+  sortBy: 'createdAt',
+  sortDir: 'desc'
+};
+
 function AdminOrdersPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -16,20 +26,34 @@ function AdminOrdersPage() {
   const canCancel = !!user && ['Administrator', 'SuperAdmin'].includes(user.role);
   const [orders, setOrders] = useState([]);
   const [pagination, setPagination] = useState({ pageNumber: 1, totalPages: 1 });
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [trackingModalOrderId, setTrackingModalOrderId] = useState(null);
   const [trackingValue, setTrackingValue] = useState('');
   const [trackingError, setTrackingError] = useState('');
   const statusLabel = (s) => t('order.status_' + s, { defaultValue: s });
   useEffect(() => {
-    loadOrders(1);
-  }, []);
-  const loadOrders = async (page = 1) => {
+    loadOrders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, page]);
+
+  // Формування query-параметрів із поточних фільтрів (порожні значення не передаються)
+  const buildParams = () => {
+    const params = { pageNumber: page, pageSize: 10 };
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== '' && value !== null && value !== undefined) params[key] = value;
+    });
+    return params;
+  };
+
+  const loadOrders = async () => {
     try {
       setLoading(true);
-      const res = await ordersAPI.getAll({ pageNumber: page, pageSize: 10 });
-      // Повренення об'єкту з Items
+      const res = await ordersAPI.getAll(buildParams());
+      // Повернення об'єкту з Items
       if (res.data && res.data.items) {
         setOrders(res.data.items);
         setPagination({
@@ -46,6 +70,40 @@ function AdminOrdersPage() {
       setLoading(false);
     }
   };
+
+  const updateFilter = (key, value) => {
+    setPage(1);
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const resetFilters = () => {
+    setPage(1);
+    setFilters(EMPTY_FILTERS);
+  };
+
+  // Експорт поточного списку замовлень (за фільтрами) у CSV
+  const handleExport = async () => {
+    try {
+      setExporting(true);
+      const params = buildParams();
+      delete params.pageNumber;
+      delete params.pageSize;
+      const res = await ordersAPI.exportOrders(params);
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `orders_${Date.now()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(t('admin.orders.export_error'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const submitStatusChange = async (id, newStatus, trackingNumber) => {
     try {
       setUpdating(true);
@@ -77,7 +135,7 @@ function AdminOrdersPage() {
     }
     submitStatusChange(trackingModalOrderId, 'Shipped', value);
   };
-  if (loading) return (
+  if (loading && orders.length === 0) return (
     <div role="status" aria-live="polite" style={{ padding: 20, maxWidth: 1400, margin: '0 auto' }}>
       <span className="sr-only">{t('common.loading')}</span>
       <TableSkeleton rows={6} cols={5} />
@@ -91,6 +149,59 @@ function AdminOrdersPage() {
         </Link>
         <h1>{t('admin.orders.title')}</h1>
       </div>
+
+      {/* Фільтри та експорт */}
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 20 }}>
+        <input
+          type="text"
+          value={filters.search}
+          onChange={(e) => updateFilter('search', e.target.value)}
+          placeholder={t('admin.orders.search_placeholder')}
+          style={filterInputStyle}
+        />
+        <select value={filters.status} onChange={(e) => updateFilter('status', e.target.value)} style={filterInputStyle}>
+          <option value="">{t('admin.orders.all_statuses')}</option>
+          <option value="Processing">{t('order.status_Processing')}</option>
+          <option value="Paid">{t('order.status_Paid')}</option>
+          <option value="Shipped">{t('order.status_Shipped')}</option>
+          <option value="Delivered">{t('order.status_Delivered')}</option>
+          <option value="Cancelled">{t('order.status_Cancelled')}</option>
+        </select>
+        <select value={filters.paymentMethod} onChange={(e) => updateFilter('paymentMethod', e.target.value)} style={filterInputStyle}>
+          <option value="">{t('admin.orders.all_payments')}</option>
+          <option value="Card">{t('admin.orders.payment_card')}</option>
+          <option value="CashOnDelivery">{t('admin.orders.payment_cod')}</option>
+        </select>
+        <input
+          type="date"
+          value={filters.dateFrom}
+          onChange={(e) => updateFilter('dateFrom', e.target.value)}
+          aria-label={t('admin.orders.date_from')}
+          style={filterInputStyle}
+        />
+        <input
+          type="date"
+          value={filters.dateTo}
+          onChange={(e) => updateFilter('dateTo', e.target.value)}
+          aria-label={t('admin.orders.date_to')}
+          style={filterInputStyle}
+        />
+        <select value={filters.sortBy} onChange={(e) => updateFilter('sortBy', e.target.value)} style={filterInputStyle}>
+          <option value="createdAt">{t('admin.orders.sort_created')}</option>
+          <option value="totalAmount">{t('admin.orders.sort_amount')}</option>
+          <option value="orderNumber">{t('admin.orders.sort_number')}</option>
+          <option value="status">{t('admin.orders.sort_status')}</option>
+        </select>
+        <select value={filters.sortDir} onChange={(e) => updateFilter('sortDir', e.target.value)} style={filterInputStyle}>
+          <option value="desc">{t('admin.orders.sort_desc')}</option>
+          <option value="asc">{t('admin.orders.sort_asc')}</option>
+        </select>
+        <button onClick={resetFilters} style={secondaryBtnStyle}>{t('common.reset')}</button>
+        <button onClick={handleExport} disabled={exporting} style={primaryBtnStyle(exporting)}>
+          {exporting ? t('common.loading') : t('admin.orders.export_csv')}
+        </button>
+      </div>
+
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 20, background: '#fff', borderRadius: 8, overflow: 'hidden' }}>
           <thead style={{ background: '#f8f9fa' }}>
@@ -130,14 +241,14 @@ function AdminOrdersPage() {
                 </td>
                 <td style={tdStyle}>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button 
+                    <button
                       onClick={() => navigate(`/order/${o.orderId}`, { state: { from: 'admin' } })}
                       style={{ padding: '5px 10px', background: '#007bff', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}
                     >
                       {t('admin.orders.details')}
                     </button>
-                    <select 
-                      value={o.status} 
+                    <select
+                      value={o.status}
                       onChange={(e) => handleStatusChange(o.orderId, e.target.value)}
                       disabled={updating || o.status === 'Cancelled' || o.status === 'Delivered'}
                       style={{ padding: '5px', borderRadius: 4 }}
@@ -156,11 +267,14 @@ function AdminOrdersPage() {
             ))}
           </tbody>
         </table>
+        {orders.length === 0 && !loading && (
+          <div style={{ padding: 40, textAlign: 'center', color: '#666' }}>{t('common.no_results')}</div>
+        )}
       </div>
       {pagination.totalPages > 1 && (
         <div style={{ marginTop: 20, display: 'flex', justifyContent: 'center', gap: 10 }}>
-          <button 
-            onClick={() => loadOrders(pagination.pageNumber - 1)} 
+          <button
+            onClick={() => setPage(pagination.pageNumber - 1)}
             disabled={pagination.pageNumber === 1 || loading}
             style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid #ddd', background: '#fff', cursor: pagination.pageNumber === 1 ? 'not-allowed' : 'pointer' }}
           >
@@ -169,8 +283,8 @@ function AdminOrdersPage() {
           <span style={{ alignSelf: 'center' }}>
             {t('admin.common.page_of', { current: pagination.pageNumber, total: pagination.totalPages })}
           </span>
-          <button 
-            onClick={() => loadOrders(pagination.pageNumber + 1)} 
+          <button
+            onClick={() => setPage(pagination.pageNumber + 1)}
             disabled={pagination.pageNumber === pagination.totalPages || loading}
             style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid #ddd', background: '#fff', cursor: pagination.pageNumber === pagination.totalPages ? 'not-allowed' : 'pointer' }}
           >
@@ -236,6 +350,9 @@ function AdminOrdersPage() {
 }
 const thStyle = { padding: '12px', textAlign: 'left', borderBottom: '2px solid #dee2e6' };
 const tdStyle = { padding: '12px' };
+const filterInputStyle = { padding: '10px 12px', borderRadius: 8, border: '1px solid #ddd' };
+const secondaryBtnStyle = { padding: '10px 16px', borderRadius: 8, border: '1px solid #ddd', background: '#fff', cursor: 'pointer' };
+const primaryBtnStyle = (disabled) => ({ padding: '10px 16px', borderRadius: 8, border: 'none', background: disabled ? '#ccc' : '#28a745', color: '#fff', cursor: disabled ? 'default' : 'pointer' });
 const statusBadgeStyle = (status) => ({
   padding: '4px 8px',
   borderRadius: '12px',

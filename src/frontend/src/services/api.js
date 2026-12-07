@@ -200,6 +200,8 @@ export const ordersAPI = {
   getAdminOrder: (id) => api.get(`/admin/orders/${id}`),
   updateStatus: (id, data) => api.put(`/admin/orders/${id}/status`, data),
   cancel: (id, reason) => api.post(`/Orders/${id}/cancel`, { reason }),
+  // Експорт замовлень за фільтрами у CSV (бінарний файл)
+  exportOrders: (params) => api.get('/admin/orders/export', { params, responseType: 'blob' }),
 };
 // API функції для користувачів (адмін)
 export const adminUsersAPI = {
@@ -248,11 +250,18 @@ export const companiesAPI = {
   activate: (id) => api.post(`/admin/companies/${id}/activate`),
   deactivate: (id) => api.post(`/admin/companies/${id}/deactivate`),
 };
-// API функції для інтеграцій
+// API функції для інтеграцій (Administrator/SuperAdmin)
 export const integrationsAPI = {
   getStatus: () => api.get('/Integrations/status'),
+  getDatabase: () => api.get('/Integrations/database'),
   testStripe: () => api.get('/Integrations/test/stripe'),
   testNovaPoshta: () => api.get('/Integrations/test/novaposhta'),
+  testSmtp: () => api.get('/Integrations/test/smtp'),
+  testUniversity: () => api.get('/Integrations/test/university'),
+};
+// API функції для KPI головної сторінки адмін-панелі
+export const dashboardAPI = {
+  getKpi: () => api.get('/admin/dashboard/kpi'),
 };
 // Публічні API функції для фічефлагів
 export const featuresAPI = {
@@ -322,6 +331,8 @@ export const promotionsAPI = {
   toggleActive: (id) => api.patch(`/admin/promotions/${id}/toggle`),
   // Персональне призначення акції користувачу
   assign: (id, userId) => api.post(`/admin/promotions/${id}/assign/${userId}`),
+  // Пошук користувачів для персонального призначення
+  searchUsers: (params) => api.get('/admin/promotions/users/search', { params }),
   // Статистика ROI акції
   getStatistics: (id) => api.get(`/admin/promotions/${id}/statistics`),
   // Експорт статистики акції у CSV/PDF

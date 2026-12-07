@@ -20,6 +20,7 @@ const AdminOrdersPage = lazy(() => import('./pages/AdminOrdersPage'));
 const AdminAnalyticsPage = lazy(() => import('./pages/AdminAnalyticsPage'));
 const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
 const AdminWarehousePage = lazy(() => import('./pages/AdminWarehousePage'));
+const AdminIntegrationsPage = lazy(() => import('./pages/AdminIntegrationsPage'));
 const CartPage = lazy(() => import('./pages/CartPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const PaymentSuccessPage = lazy(() => import('./pages/PaymentSuccessPage'));
@@ -89,6 +90,11 @@ function App() {
               <Route path="/admin/warehouse" element={
                 <ProtectedRoute allowedRoles={ADMIN_ROLES}>
                   <AdminWarehousePage />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/integrations" element={
+                <ProtectedRoute allowedRoles={['Administrator', 'SuperAdmin']}>
+                  <AdminIntegrationsPage />
                 </ProtectedRoute>
               } />
               <Route path="/admin/categories" element={

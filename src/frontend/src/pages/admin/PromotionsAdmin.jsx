@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { promotionsAPI } from '../../services/api';
 import { useToast } from '../../components/ui/Toast';
+import Modal from '../../components/ui/Modal';
 
 // Дозволені значення (узгоджено з бекендом: PromotionValidators / PromotionService)
 const PROMO_TYPES = ['PERCENTAGE', 'FIXED_AMOUNT', 'SPECIAL_PRICE'];
@@ -46,6 +47,12 @@ function PromotionsAdmin() {
   // Статистика вибраної акції
   const [statsFor, setStatsFor] = useState(null);
   const [stats, setStats] = useState(null);
+  // Модалка персонального призначення акції
+  const [assignFor, setAssignFor] = useState(null);
+  const [assignQuery, setAssignQuery] = useState('');
+  const [assignResults, setAssignResults] = useState([]);
+  const [assignSearching, setAssignSearching] = useState(false);
+  const [assigning, setAssigning] = useState(false);
 
   const loadList = useCallback(async () => {
     try {
@@ -188,15 +195,43 @@ function PromotionsAdmin() {
     }
   };
 
-  const handleAssign = async (p) => {
-    const input = window.prompt(t('admin_promotions.assign_user_prompt'));
-    const userId = parseInt(input, 10);
-    if (!userId || userId <= 0) return;
+  // Відкриття модалки персонального призначення
+  const openAssign = (p) => {
+    setAssignFor(p);
+    setAssignQuery('');
+    setAssignResults([]);
+    searchAssignUsers('');
+  };
+
+  // Пошук користувачів для призначення
+  const searchAssignUsers = async (query) => {
     try {
-      await promotionsAPI.assign(p.promotionId, userId);
+      setAssignSearching(true);
+      const res = await promotionsAPI.searchUsers(query ? { search: query } : {});
+      setAssignResults(res.data || []);
+    } catch {
+      setAssignResults([]);
+    } finally {
+      setAssignSearching(false);
+    }
+  };
+
+  const handleAssignQueryChange = (value) => {
+    setAssignQuery(value);
+    searchAssignUsers(value);
+  };
+
+  const confirmAssign = async (userId) => {
+    if (!assignFor) return;
+    try {
+      setAssigning(true);
+      await promotionsAPI.assign(assignFor.promotionId, userId);
       showToast(t('admin_promotions.assigned'), 'success');
+      setAssignFor(null);
     } catch (err) {
       showToast(err.response?.data?.error || t('admin_promotions.assign_error'), 'error');
+    } finally {
+      setAssigning(false);
     }
   };
 
@@ -381,7 +416,7 @@ function PromotionsAdmin() {
                       <button onClick={() => handleEdit(p)} style={actionBtn}>✏️</button>
                       <button onClick={() => handleToggle(p)} style={actionBtn}>{p.isActive ? '⏸' : '▶️'}</button>
                       <button onClick={() => handleShowStats(p)} style={actionBtn}>📊</button>
-                      <button onClick={() => handleAssign(p)} style={actionBtn}>👤+</button>
+                      <button onClick={() => openAssign(p)} style={actionBtn}>👤+</button>
                       <button onClick={() => handleDelete(p)} style={{ ...actionBtn, color: '#cf1322' }}>🗑</button>
                     </div>
                   </td>
@@ -400,6 +435,50 @@ function PromotionsAdmin() {
           <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} style={pageBtn(page >= totalPages)}>{t('common.next')}</button>
         </div>
       )}
+
+      {/* Модалка персонального призначення акції */}
+      <Modal
+        open={!!assignFor}
+        onClose={() => setAssignFor(null)}
+        title={t('admin_promotions.assign_title')}
+        footer={<button onClick={() => setAssignFor(null)} style={smallBtn}>{t('common.cancel')}</button>}
+      >
+        {assignFor && (
+          <div style={{ marginBottom: 12, color: '#595959' }}>
+            {t('admin_promotions.name')}: <strong>{displayName(assignFor)}</strong>
+          </div>
+        )}
+        <input
+          type="text"
+          value={assignQuery}
+          onChange={(e) => handleAssignQueryChange(e.target.value)}
+          placeholder={t('admin_promotions.assign_search_placeholder')}
+          style={{ ...inputStyle, marginBottom: 12 }}
+        />
+        {assignSearching ? (
+          <div style={{ color: '#595959' }}>{t('common.loading')}</div>
+        ) : assignResults.length === 0 ? (
+          <div style={{ color: '#595959' }}>{t('admin_promotions.assign_no_results')}</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
+            {assignResults.map((u) => (
+              <div key={u.userId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '8px 10px', border: '1px solid #eee', borderRadius: 8 }}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>{u.firstName} {u.lastName}</div>
+                  <div style={{ color: '#595959', fontSize: '0.85rem' }}>{u.email} · {u.role}</div>
+                </div>
+                <button
+                  onClick={() => confirmAssign(u.userId)}
+                  disabled={assigning}
+                  style={{ ...smallBtn, background: '#28a745', color: '#fff', border: 'none' }}
+                >
+                  {t('admin_promotions.assign_confirm')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

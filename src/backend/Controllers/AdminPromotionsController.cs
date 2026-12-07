@@ -90,6 +90,34 @@ namespace KhduSouvenirShop.API.Controllers
             return Ok(ApiResponse<PagedResponse<object>>.SuccessResult(response));
         }
 
+        // Пошук користувачів для персонального призначення акції (Manager+)
+        [HttpGet("users/search")]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+        public async Task<ActionResult> SearchUsers([FromQuery] string? search = null)
+        {
+            var query = _userRepository.Query().IgnoreQueryFilters();
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var s = search.Trim().ToLower();
+                query = query.Where(u => u.Email.ToLower().Contains(s)
+                    || u.FirstName.ToLower().Contains(s)
+                    || u.LastName.ToLower().Contains(s));
+            }
+            var items = await query
+                .OrderByDescending(u => u.CreatedAt)
+                .Take(10)
+                .Select(u => new
+                {
+                    u.UserId,
+                    u.Email,
+                    u.FirstName,
+                    u.LastName,
+                    u.Role
+                })
+                .ToListAsync();
+            return Ok(ApiResponse<object>.SuccessResult(items));
+        }
+
         // Деталі окремої акції
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
