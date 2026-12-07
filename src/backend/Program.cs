@@ -249,6 +249,8 @@ builder.Services.AddSwaggerGen(options =>
         }
     });
 });
+// Health-check для оркестраторів/CI (smoke-тест, health-check на Render)
+builder.Services.AddHealthChecks();
 var app = builder.Build();
 // Початкове наповнення БД корисними тестовими даними (виконується один раз, повторні запуски нічого не змінюють)
 using (var scope = app.Services.CreateScope())
@@ -297,6 +299,8 @@ app.UseStaticFiles(); // Дозвіл на перегляд картинок т�
 app.UseAuthentication();  // Автентифікація користувача
 app.UseAuthorization();   // Перевірка прав користувача
 app.MapControllers();
+// Публічний health-check (використовується smoke-тестами CI та health-check на Render)
+app.MapHealthChecks("/health");
 Log.Information("Сервер запущено!");
 app.Run();
 

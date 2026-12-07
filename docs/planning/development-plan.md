@@ -863,7 +863,7 @@
 - Frontend: multi-stage (node build → nginx alpine для serve static)
 - .dockerignore вдосконалити
 
-16.4. GitHub Actions - CI/CD Workflow (.github/workflows/ci-cd.yml)
+16.4. GitHub Actions - CI/CD Workflow (.github/workflows/ci-cd.yml) ✅
 - Тригери: push на main / pull request
 - Jobs:
   1. **Build & Test Backend**:
