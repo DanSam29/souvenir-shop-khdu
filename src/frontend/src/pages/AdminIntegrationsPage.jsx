@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { integrationsAPI } from '../services/api';
+import { integrationsAPI, featuresAPI } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../components/ui/Toast';
 
 // Кольори статусу інтеграції: зелений (ok), жовтий (degraded), сірий (disabled), червоний (error)
@@ -12,6 +13,14 @@ const STATUS_COLORS = {
   error: '#cf1322'
 };
 const statusColor = (status) => STATUS_COLORS[status] || '#8c8c8c';
+
+// Локалізовані назви прапорців функцій
+const FLAG_LABEL_KEYS = {
+  Stripe: 'flag_stripe',
+  NovaPoshta: 'flag_novaposhta',
+  University: 'flag_university',
+  AnalyticsExport: 'flag_analytics_export'
+};
 
 // Перетворення секунд uptime у формат «дн год хв»
 const formatUptime = (seconds) => {
@@ -24,10 +33,16 @@ const formatUptime = (seconds) => {
 
 function AdminIntegrationsPage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { showToast } = useToast();
+  // Керувати прапорцями може лише SuperAdmin
+  const isSuperAdmin = user?.role === 'SuperAdmin';
   const [status, setStatus] = useState(null);
   const [database, setDatabase] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Прапорці функцій (для SuperAdmin)
+  const [flags, setFlags] = useState([]);
+  const [savingFlag, setSavingFlag] = useState('');
   // Результати тестування за ключем інтеграції (stripe/novaPoshta/smtp/university)
   const [testResults, setTestResults] = useState({});
   const [testing, setTesting] = useState('');
@@ -35,22 +50,38 @@ function AdminIntegrationsPage() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [statusRes, dbRes] = await Promise.all([
+      const [statusRes, dbRes, flagsRes] = await Promise.all([
         integrationsAPI.getStatus().catch(() => null),
-        integrationsAPI.getDatabase().catch(() => null)
+        integrationsAPI.getDatabase().catch(() => null),
+        isSuperAdmin ? featuresAPI.getAdmin().catch(() => null) : Promise.resolve(null)
       ]);
       setStatus(statusRes ? statusRes.data : null);
       setDatabase(dbRes ? dbRes.data : null);
+      setFlags(flagsRes ? (flagsRes.data || []) : []);
     } catch (err) {
       showToast(t('admin.integrations.load_error'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [showToast, t]);
+  }, [showToast, t, isSuperAdmin]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Перемикання прапорця функції без деплою (лише SuperAdmin)
+  const toggleFlag = async (name, enabled) => {
+    try {
+      setSavingFlag(name);
+      await featuresAPI.setFlag(name, enabled);
+      setFlags((prev) => prev.map((f) => (f.name === name ? { ...f, enabled } : f)));
+      showToast(t('admin.features.saved'), 'success');
+    } catch (err) {
+      showToast(t('admin.features.save_error'), 'error');
+    } finally {
+      setSavingFlag('');
+    }
+  };
 
   // Запуск реального тесту інтеграції; результат показується на картці
   const runTest = async (key, apiCall) => {
@@ -142,6 +173,47 @@ function AdminIntegrationsPage() {
           { label: t('admin.integrations.connections'), value: database.connections }
         ], null)}
       </div>
+
+      {/* Керування прапорцями функцій (лише SuperAdmin) */}
+      {isSuperAdmin && (
+        <div style={{ marginTop: 30 }}>
+          <h2>{t('admin.features.title')}</h2>
+          <p style={{ color: '#595959', marginTop: 0 }}>{t('admin.features.hint')}</p>
+          <div style={{ ...cardStyle, padding: 0 }}>
+            {flags.map((f, i) => (
+              <div
+                key={f.name}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '14px 20px',
+                  borderTop: i === 0 ? 'none' : '1px solid #f0f0f0'
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 600 }}>
+                    {t(`admin.features.${FLAG_LABEL_KEYS[f.name] || ''}`, { defaultValue: f.name })}
+                  </div>
+                  <div style={{ fontSize: '0.85rem', color: '#8c8c8c' }}>{f.name}</div>
+                </div>
+                <button
+                  role="switch"
+                  aria-checked={f.enabled}
+                  disabled={savingFlag === f.name}
+                  onClick={() => toggleFlag(f.name, !f.enabled)}
+                  style={switchStyle(f.enabled)}
+                >
+                  <span style={knobStyle(f.enabled)} />
+                </button>
+              </div>
+            ))}
+            {flags.length === 0 && (
+              <div style={{ padding: 20, color: '#595959' }}>{t('common.load_error')}</div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -167,6 +239,27 @@ const testBtnStyle = (disabled) => ({
   background: disabled ? '#f5f5f5' : '#007bff',
   color: disabled ? '#595959' : '#fff',
   cursor: disabled ? 'default' : 'pointer'
+});
+// Тумблер увімкнення/вимкнення прапорця
+const switchStyle = (on) => ({
+  width: 48,
+  height: 26,
+  borderRadius: 13,
+  border: 'none',
+  padding: 3,
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: on ? 'flex-end' : 'flex-start',
+  background: on ? '#28a745' : '#bfbfbf',
+  transition: 'background 0.2s'
+});
+const knobStyle = () => ({
+  width: 20,
+  height: 20,
+  borderRadius: '50%',
+  background: '#fff',
+  boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
 });
 
 export default AdminIntegrationsPage;

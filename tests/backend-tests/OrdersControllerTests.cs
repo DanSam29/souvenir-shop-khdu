@@ -50,7 +50,8 @@ public class OrdersControllerTests
             new Mock<INovaPoshtaService>().Object,
             emailMock.Object,
             TestDb.Config(),
-            new MemoryCache(new MemoryCacheOptions()));
+            new MemoryCache(new MemoryCacheOptions()),
+            new FeatureService(context, TestDb.Config(), new MemoryCache(new MemoryCacheOptions())));
     }
 
     private static void SetUser(ControllerBase controller, int userId, string role = "Customer")

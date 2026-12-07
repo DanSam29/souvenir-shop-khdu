@@ -728,6 +728,16 @@
       "queries_per_sec": "Запитів/сек",
       "connections": "Активних з'єднань",
       "ms": "мс"
+    },
+    "features": {
+      "title": "Прапорці функцій",
+      "hint": "Увімкнення/вимкнення інтеграцій без деплою (діє одразу). Доступно лише SuperAdmin.",
+      "saved": "Прапорець оновлено",
+      "save_error": "Не вдалося змінити прапорець",
+      "flag_stripe": "Stripe (оплати карткою)",
+      "flag_novaposhta": "Нова Пошта (доставка)",
+      "flag_university": "University API (верифікація студентів)",
+      "flag_analytics_export": "Експорт аналітичних звітів"
     }
   },
   "legal": {

@@ -266,6 +266,9 @@ export const dashboardAPI = {
 // Публічні API функції для фічефлагів
 export const featuresAPI = {
   getStatus: () => api.get('/Features/status'),
+  // Керування прапорцями (лише SuperAdmin)
+  getAdmin: () => api.get('/Features/admin'),
+  setFlag: (name, enabled) => api.put(`/Features/admin/${name}`, { enabled }),
 };
 // API функції для аналітики (Manager+)
 export const analyticsAPI = {

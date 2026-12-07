@@ -835,7 +835,7 @@
   - Кнопки "Тестувати інтеграцію" для кожної
 - AdminSettingsPage (SuperAdmin): зміна значень налаштувань через UI (не обов'язково; можна env vars)
 
-15.3. Features Controller (опціонально)
+15.3. Features Controller (опціонально) ✅
 - Feature Flags для поступового вмикання: Nova Poshta, Stripe, University, Analytics export
 - Admin може включати/вимикати без деплою (кешується)
 

@@ -232,6 +232,34 @@ namespace KhduSouvenirShop.API.Migrations
                     b.ToTable("companies");
                 });
 
+            modelBuilder.Entity("KhduSouvenirShop.API.Models.FeatureFlag", b =>
+                {
+                    b.Property<int>("FeatureFlagId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("int");
+
+                    b.HasKey("FeatureFlagId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("featureflags");
+                });
+
             modelBuilder.Entity("KhduSouvenirShop.API.Models.IncomingDocument", b =>
                 {
                     b.Property<int>("DocumentId")

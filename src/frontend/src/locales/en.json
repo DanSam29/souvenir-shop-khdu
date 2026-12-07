@@ -728,6 +728,16 @@
       "queries_per_sec": "Queries/sec",
       "connections": "Active connections",
       "ms": "ms"
+    },
+    "features": {
+      "title": "Feature flags",
+      "hint": "Enable or disable integrations without deploying (takes effect immediately). SuperAdmin only.",
+      "saved": "Feature flag updated",
+      "save_error": "Failed to update feature flag",
+      "flag_stripe": "Stripe (card payments)",
+      "flag_novaposhta": "Nova Poshta (delivery)",
+      "flag_university": "University API (student verification)",
+      "flag_analytics_export": "Analytics report export"
     }
   },
   "legal": {

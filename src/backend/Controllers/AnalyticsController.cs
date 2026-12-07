@@ -21,19 +21,22 @@ namespace KhduSouvenirShop.API.Controllers
         private readonly IOrderRepository _orderRepository;
         private readonly IRepository<OrderItem> _orderItemRepository;
         private readonly IWarehouseRepository _warehouseRepository;
+        private readonly IFeatureService _featureService;
 
         public AnalyticsController(
             IAnalyticsService analyticsService,
             IReportExportService reportExportService,
             IOrderRepository orderRepository,
             IRepository<OrderItem> orderItemRepository,
-            IWarehouseRepository warehouseRepository)
+            IWarehouseRepository warehouseRepository,
+            IFeatureService featureService)
         {
             _analyticsService = analyticsService;
             _reportExportService = reportExportService;
             _orderRepository = orderRepository;
             _orderItemRepository = orderItemRepository;
             _warehouseRepository = warehouseRepository;
+            _featureService = featureService;
         }
 
         // Короткий зведений звіт для головного дашборду (KPI + динаміка продажів)
@@ -172,6 +175,11 @@ namespace KhduSouvenirShop.API.Controllers
         [HttpGet("export/sales")]
         public async Task<IActionResult> ExportSalesCsv([FromQuery] DateTime? from, [FromQuery] DateTime? to)
         {
+            if (!await _featureService.IsEnabledAsync(FeatureFlags.AnalyticsExport))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    ApiResponse<object>.FailureResult("Експорт звітів тимчасово вимкнено", "Forbidden"));
+            }
             var startDate = from ?? DateTime.UtcNow.AddMonths(-1);
             var endDate = to ?? DateTime.UtcNow;
             var orders = await _orderRepository.Query()
@@ -197,6 +205,11 @@ namespace KhduSouvenirShop.API.Controllers
             [FromQuery] DateTime? from,
             [FromQuery] DateTime? to)
         {
+            if (!await _featureService.IsEnabledAsync(FeatureFlags.AnalyticsExport))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    ApiResponse<object>.FailureResult("Експорт звітів тимчасово вимкнено", "Forbidden"));
+            }
             var normalizedType = (type ?? string.Empty).Trim().ToLowerInvariant();
             var normalizedFormat = (format ?? string.Empty).Trim().ToLowerInvariant();
 

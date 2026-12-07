@@ -27,26 +27,30 @@ namespace KhduSouvenirShop.API.Controllers
         private readonly IConfiguration _configuration;
         private readonly AppDbContext _dbContext;
         private readonly INovaPoshtaService _novaPoshtaService;
+        private readonly IFeatureService _featureService;
         private readonly ILogger<IntegrationsController> _logger;
         public IntegrationsController(
             IConfiguration configuration,
             AppDbContext dbContext,
             INovaPoshtaService novaPoshtaService,
+            IFeatureService featureService,
             ILogger<IntegrationsController> logger)
         {
             _configuration = configuration;
             _dbContext = dbContext;
             _novaPoshtaService = novaPoshtaService;
+            _featureService = featureService;
             _logger = logger;
         }
         [HttpGet("status")]
         public async Task<ActionResult> GetStatus()
         {
-            var stripeEnabled = _configuration.GetValue<bool>("Features:StripeEnabled");
+            var flags = await _featureService.GetAllAsync();
+            var stripeEnabled = flags.GetValueOrDefault(FeatureFlags.Stripe);
             var stripeKey = !string.IsNullOrEmpty(_configuration["Stripe:SecretKey"]);
-            var novaPoshtaEnabled = _configuration.GetValue<bool>("Features:NovaPoshtaEnabled");
+            var novaPoshtaEnabled = flags.GetValueOrDefault(FeatureFlags.NovaPoshta);
             var novaPoshtaKey = !string.IsNullOrEmpty(_configuration["NovaPoshta:ApiKey"]);
-            var universityEnabled = _configuration.GetValue<bool>("Features:UniversityEnabled");
+            var universityEnabled = flags.GetValueOrDefault(FeatureFlags.University);
             var domainsCount = _configuration.GetSection("University:AllowedDomains").Get<string[]>()?.Length ?? 0;
             var smtpEnabled = !string.IsNullOrEmpty(_configuration["Smtp:Server"]);
             var smtpConfigured = !string.IsNullOrEmpty(_configuration["Smtp:Username"])
@@ -239,7 +243,7 @@ namespace KhduSouvenirShop.API.Controllers
         [HttpGet("test/university")]
         public async Task<ActionResult> TestUniversity()
         {
-            var enabled = _configuration.GetValue<bool>("Features:UniversityEnabled");
+            var enabled = await _featureService.IsEnabledAsync(FeatureFlags.University);
             var baseUrl = _configuration["University:BaseUrl"];
             var apiKey = _configuration["University:ApiKey"] ?? _configuration["UNIVERSITY_API_KEY"];
             var domainsCount = _configuration.GetSection("University:AllowedDomains").Get<string[]>()?.Length ?? 0;

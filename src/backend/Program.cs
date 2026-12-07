@@ -143,6 +143,8 @@ builder.Services.AddScoped<KhduSouvenirShop.API.Services.IImageService, KhduSouv
 builder.Services.AddScoped<KhduSouvenirShop.API.Services.IAuthService, KhduSouvenirShop.API.Services.AuthService>();
 builder.Services.AddScoped<KhduSouvenirShop.API.Services.IAnalyticsService, KhduSouvenirShop.API.Services.AnalyticsService>();
 builder.Services.AddScoped<KhduSouvenirShop.API.Services.IReportExportService, KhduSouvenirShop.API.Services.ReportExportService>();
+// Прапорці функцій (Feature Flags): runtime-перемикання інтеграцій без деплою з кешуванням у пам'яті
+builder.Services.AddScoped<KhduSouvenirShop.API.Services.IFeatureService, KhduSouvenirShop.API.Services.FeatureService>();
 // Стійкість Stripe (вимога 14.4): вбудовані мережеві ретраї SDK (ідемпотентність checkout-сесії
 // та дедуплікація webhook за EventId виконуються в PaymentService)
 StripeConfiguration.MaxNetworkRetries = 2;

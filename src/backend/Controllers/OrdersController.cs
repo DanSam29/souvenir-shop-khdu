@@ -34,6 +34,7 @@ namespace KhduSouvenirShop.API.Controllers
         private readonly KhduSouvenirShop.API.Services.IEmailService _emailService;
         private readonly IConfiguration _configuration;
         private readonly IMemoryCache _cache;
+        private readonly KhduSouvenirShop.API.Services.IFeatureService _featureService;
         public OrdersController(
             IUnitOfWork unitOfWork,
             ICartRepository cartRepository,
@@ -53,7 +54,8 @@ namespace KhduSouvenirShop.API.Controllers
             KhduSouvenirShop.API.Services.INovaPoshtaService novaPoshtaService,
             KhduSouvenirShop.API.Services.IEmailService emailService,
             IConfiguration configuration,
-            IMemoryCache cache)
+            IMemoryCache cache,
+            KhduSouvenirShop.API.Services.IFeatureService featureService)
         {
             _unitOfWork = unitOfWork;
             _cartRepository = cartRepository;
@@ -74,6 +76,7 @@ namespace KhduSouvenirShop.API.Controllers
             _emailService = emailService;
             _configuration = configuration;
             _cache = cache;
+            _featureService = featureService;
         }
         private void InvalidateCache()
         {
@@ -129,7 +132,8 @@ namespace KhduSouvenirShop.API.Controllers
             // Крок 1. Перевірка існування відділення Nova Poshta (м'яка деградація: за помилок API перевірку пропускаємо)
             // Адреса відділення береться з наданого DTO, а якщо її не передано — з довідника Nova Poshta.
             string? warehouseAddress = dto.WarehouseAddress;
-            if (_configuration.GetValue<bool>("Features:NovaPoshtaEnabled")
+            var novaPoshtaEnabled = await _featureService.IsEnabledAsync(KhduSouvenirShop.API.Services.FeatureFlags.NovaPoshta);
+            if (novaPoshtaEnabled
                 && !string.IsNullOrWhiteSpace(dto.CityRef)
                 && !string.IsNullOrWhiteSpace(dto.WarehouseRef))
             {
@@ -160,7 +164,7 @@ namespace KhduSouvenirShop.API.Controllers
                 var totalAfterUserPromosForShipping = cart.CartItems.Sum(ci => _promotionService.GetPriceAfterPromotions(ci.Product, userPromotions) * ci.Quantity);
                 var totalWeight = cart.CartItems.Sum(ci => ci.Product.Weight * ci.Quantity);
                 decimal shippingCost = 0;
-                if (!string.IsNullOrEmpty(dto.CityRef) && _configuration.GetValue<bool>("Features:NovaPoshtaEnabled"))
+                if (!string.IsNullOrEmpty(dto.CityRef) && novaPoshtaEnabled)
                 {
                     shippingCost = await _novaPoshtaService.CalculateDeliveryCostAsync(dto.CityRef, dto.WarehouseRef, totalWeight, totalAfterUserPromosForShipping);
                 }

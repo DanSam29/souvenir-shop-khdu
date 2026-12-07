@@ -35,6 +35,7 @@ namespace KhduSouvenirShop.API.Data
         public DbSet<ProcessedStripeEvent> ProcessedStripeEvents { get; set; } = null!;
         public DbSet<VerificationQueue> VerificationQueues { get; set; } = null!;
         public DbSet<SentEmail> SentEmails { get; set; } = null!;
+        public DbSet<FeatureFlag> FeatureFlags { get; set; } = null!;
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -61,6 +62,10 @@ namespace KhduSouvenirShop.API.Data
             // Журнал email: ідемпотентність за парою (TemplateType, ReferenceId)
             modelBuilder.Entity<SentEmail>()
                 .HasIndex(e => new { e.TemplateType, e.ReferenceId })
+                .IsUnique();
+            // Прапорці функцій: унікальна системна назва
+            modelBuilder.Entity<FeatureFlag>()
+                .HasIndex(f => f.Name)
                 .IsUnique();
             // Індекси для швидких аналітичних агрегатів
             modelBuilder.Entity<Order>()

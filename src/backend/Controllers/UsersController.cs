@@ -25,7 +25,8 @@ namespace KhduSouvenirShop.API.Controllers
         IOrderRepository orderRepository,
         IShippingRepository shippingRepository,
         IRepository<UserPromotion> userPromotionRepository,
-        PromotionService promotionService) : ControllerBase
+        PromotionService promotionService,
+        IFeatureService featureService) : ControllerBase
     {
         private readonly IUserRepository _userRepository = userRepository;
         private readonly IAuthService _authService = authService;
@@ -37,6 +38,7 @@ namespace KhduSouvenirShop.API.Controllers
         private readonly IShippingRepository _shippingRepository = shippingRepository;
         private readonly IRepository<UserPromotion> _userPromotionRepository = userPromotionRepository;
         private readonly PromotionService _promotionService = promotionService;
+        private readonly IFeatureService _featureService = featureService;
         // Ліміт невдалих спроб входу та тривалість блокування (вимога 14.1)
         private const int MaxFailedLoginAttempts = 5;
         private const int LockoutMinutes = 5;
@@ -74,7 +76,7 @@ namespace KhduSouvenirShop.API.Controllers
             await _userRepository.SaveChangesAsync();
             // Верифікація студента за доменом email (Етап 9): присвоєння статусу зі знижкою
             // або додавання в чергу повторів, якщо University API недоступний
-            var isUniEnabled = _configuration.GetValue<bool>("Features:UniversityEnabled");
+            var isUniEnabled = await _featureService.IsEnabledAsync(FeatureFlags.University);
             var allowedDomains = _configuration.GetSection("University:AllowedDomains").Get<string[]>() ??
                                  ["ksu.edu.ua", "student.ksu.edu.ua"];
             if (isUniEnabled && allowedDomains.Any(domain => email.EndsWith("@" + domain)))
