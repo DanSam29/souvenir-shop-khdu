@@ -41,7 +41,8 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
         ConnectionString = connectionString;
 
         // Схему БД (міграції + HasData: категорії/товари) створюємо до старту тестового host,
-        // бо сама програма міграції не застосовує - лише додає тестові дані через DbSeeder.
+        // щоб гарантовано мати актуальну схему до запуску ApiTestFactory та сідування (DbSeeder).
+        // (Program.cs теж застосовує міграції на старті, але тут нам потрібна схема заздалегідь.)
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseMySql(connectionString, new MySqlServerVersion(new Version(8, 0, 0)))
             .Options;

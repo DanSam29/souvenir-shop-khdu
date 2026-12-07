@@ -849,7 +849,7 @@
 16.1. Додати Solutions проекти ✅
 - KhduSouvenirShop.sln вже має API; додати .Tests проект
 
-16.2. Docker Compose локальний - допрацювати
+16.2. Docker Compose локальний - допрацювати ✅
 - Сервіси:
   - db: mysql:8.0, volume, port 3306
   - minio: minio/minio (для об'єктного сховища), консоль порт 9001

@@ -1,24 +1,91 @@
 services:
+  # Локальна БД для offline-розробки. Для прода використовується Aiven (див. .env).
+  db:
+    image: mysql:8.0
+    restart: always
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: khdu_souvenir_shop
+      MYSQL_USER: khdu
+      MYSQL_PASSWORD: khdu_password
+    ports:
+      # На хості публікуємо як 3307, бо 3306 часто зайнятий локальним MySQL.
+      # Backend усередині мережі compose ходить на db:3306.
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Об'єктне сховище (S3-сумісне) — зарезервовано під архітектуру; код поки зберігає зображення локально.
+  # Увага: офіційні образи minio/minio видалено з Docker Hub (вересень 2026) → використовуємо Chainguard-форк.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    restart: always
+    # root-користувач потрібен, щоб записувати у свіже створений том /data
+    user: "0:0"
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  # (Опціонально) Переглядач структурованих логів Serilog.
+  seq:
+    image: datalust/seq:latest
+    restart: always
+    environment:
+      ACCEPT_EULA: "Y"
+      # Seq 2026.x на першому запуску вимагає задати пароль адміна або вимкнути автентифікацію.
+      # Для локального дев-переглядача логів вимикаємо вхід (лише для розробки!).
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
+    ports:
+      - "5341:80"
+    volumes:
+      - seq_data:/data
+
   backend:
     build:
       context: ./src/backend
       dockerfile: Dockerfile
     restart: always
     ports:
-      - "5225:8080"
+      - "5000:8080"
     env_file:
       - .env
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
+      # Перекриває Aiven-рядок із .env: у compose backend працює з локальною БД
+      ConnectionStrings__DefaultConnection: "Server=db;Port=3306;Database=khdu_souvenir_shop;User=khdu;Password=khdu_password;SslMode=None;AllowPublicKeyRetrieval=true;CharSet=utf8mb4;"
+      ASPNETCORE_ENVIRONMENT: Development
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_started
 
   frontend:
     build:
       context: ./src/frontend
       dockerfile: Dockerfile
+      # REACT_APP_API_URL вбудовується на етапі збірки образу (create-react-app)
+      args:
+        REACT_APP_API_URL: http://localhost:5000/api
     restart: always
     ports:
       - "3000:80"
-    environment:
-      - REACT_APP_API_URL=http://localhost:5225/api
     depends_on:
       - backend
+
+volumes:
+  db_data:
+  minio_data:
+  seq_data:

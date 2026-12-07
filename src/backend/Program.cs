@@ -256,6 +256,9 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var dbContext = scope.ServiceProvider.GetRequiredService<KhduSouvenirShop.API.Data.AppDbContext>();
+        // Застосування незастосованих EF-міграцій при старті (потрібно для чистого локального
+        // середовища в Docker, де схема створюється з нуля)
+        await dbContext.Database.MigrateAsync();
         await KhduSouvenirShop.API.Data.DbSeeder.SeedAsync(dbContext, app.Logger);
     }
     catch (Exception ex)
