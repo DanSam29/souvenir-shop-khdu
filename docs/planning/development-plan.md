@@ -846,7 +846,7 @@
 ## Етап 16: DevOps, Docker Compose, CI/CD GitHub Actions, Деплой на Render
 **Мета:** Автоматизувати збірку, тестування і розгортання; підготувати прод-середовище.
 
-16.1. Додати Solutions проекти
+16.1. Додати Solutions проекти ✅
 - KhduSouvenirShop.sln вже має API; додати .Tests проект
 
 16.2. Docker Compose локальний - допрацювати
