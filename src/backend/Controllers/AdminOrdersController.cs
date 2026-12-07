@@ -18,6 +18,7 @@ namespace KhduSouvenirShop.API.Controllers
     /// Адміністративне керування замовленнями: список із фільтрами, деталі з історією статусів
     /// та зміна статусу з валідацією дозволених переходів.
     /// Доступ: Manager, Administrator, SuperAdmin.
+    /// Скасування замовлення з refund дозволено лише Administrator/SuperAdmin.
     /// </summary>
     [Route("api/admin/orders")]
     [ApiController]
@@ -58,6 +59,12 @@ namespace KhduSouvenirShop.API.Controllers
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             return int.TryParse(userIdClaim, out var userId) ? userId : null;
+        }
+        // Скасування замовлення з refund дозволено лише Administrator/SuperAdmin (матриця доступів Етапу 15)
+        private bool CanCancelOrders()
+        {
+            var role = User.FindFirst(ClaimTypes.Role)?.Value;
+            return role == "Administrator" || role == "SuperAdmin";
         }
         // GET: api/admin/orders - список замовлень (пагінація, фільтри статусу/дати/способу оплати/пошуку)
         [HttpGet]
@@ -155,6 +162,12 @@ namespace KhduSouvenirShop.API.Controllers
             // Скасування виконується за логікою пункту 4.3
             if (newStatus == "Cancelled")
             {
+                // Manager не має права скасовувати замовлення з refund (матриця доступів Етапу 15)
+                if (!CanCancelOrders())
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden,
+                        ApiResponse<object>.FailureResult("Недостатньо прав для скасування замовлення", "Forbidden"));
+                }
                 return await CancelOrderAsync(order, adminUserId.Value, dto.Comment);
             }
             if (order.Status == "Cancelled" || order.Status == "Delivered")

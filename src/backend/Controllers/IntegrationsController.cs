@@ -8,7 +8,7 @@ namespace KhduSouvenirShop.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize(Roles = "Administrator,Manager")]
+    [Authorize(Roles = "Administrator,SuperAdmin")]
     public class IntegrationsController : ControllerBase
     {
         // Статуси записів журналу листів (узгоджено з EmailService)

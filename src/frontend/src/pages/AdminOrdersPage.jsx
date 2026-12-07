@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../contexts/AuthContext';
 import { ordersAPI } from '../services/api';
 import { TableSkeleton } from '../components/ui';
 
@@ -10,6 +11,9 @@ const npTrackingUrl = (ttn) => `https://novaposhta.ua/tracking/?cargo_number=${e
 function AdminOrdersPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  // Скасування з refund дозволено лише Administrator/SuperAdmin (матриця доступів Етапу 15)
+  const canCancel = !!user && ['Administrator', 'SuperAdmin'].includes(user.role);
   const [orders, setOrders] = useState([]);
   const [pagination, setPagination] = useState({ pageNumber: 1, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -142,7 +146,9 @@ function AdminOrdersPage() {
                       <option value="Paid">{t('order.status_Paid')}</option>
                       <option value="Shipped">{t('order.status_Shipped')}</option>
                       <option value="Delivered">{t('order.status_Delivered')}</option>
-                      <option value="Cancelled">{t('order.status_Cancelled')}</option>
+                      {canCancel && (
+                        <option value="Cancelled">{t('order.status_Cancelled')}</option>
+                      )}
                     </select>
                   </div>
                 </td>
